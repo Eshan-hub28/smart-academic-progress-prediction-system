@@ -9,6 +9,7 @@ import StaffDetail from './pages/StaffDetail';
 import Analytics from './pages/Analytics';
 import Rankings from './pages/Rankings';
 import { DataProvider } from './context/DataContext';
+import { ThemeProvider } from './context/ThemeContext';
 
 // Placeholders for other pages
 const Placeholder = ({ title }) => (
@@ -20,21 +21,23 @@ const Placeholder = ({ title }) => (
 
 function App() {
   return (
-    <DataProvider>
-      <Router>
-        <Routes>
-          <Route path="/" element={<Layout />}>
-            <Route index element={<Dashboard />} />
-            <Route path="students" element={<StudentList />} />
-            <Route path="students/:id" element={<StudentDetail />} />
-            <Route path="staff" element={<StaffList />} />
-            <Route path="staff/:id" element={<StaffDetail />} />
-            <Route path="analytics" element={<Analytics />} />
-            <Route path="rankings" element={<Rankings />} />
-          </Route>
-        </Routes>
-      </Router>
-    </DataProvider>
+    <ThemeProvider>
+      <DataProvider>
+        <Router>
+          <Routes>
+            <Route path="/" element={<Layout />}>
+              <Route index element={<Dashboard />} />
+              <Route path="students" element={<StudentList />} />
+              <Route path="students/:id" element={<StudentDetail />} />
+              <Route path="staff" element={<StaffList />} />
+              <Route path="staff/:id" element={<StaffDetail />} />
+              <Route path="analytics" element={<Analytics />} />
+              <Route path="rankings" element={<Rankings />} />
+            </Route>
+          </Routes>
+        </Router>
+      </DataProvider>
+    </ThemeProvider>
   );
 }
 
