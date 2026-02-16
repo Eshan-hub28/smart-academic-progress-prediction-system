@@ -24,3 +24,4 @@ tailwind
 *.njsproj
 *.sln
 *.sw?
+scripts/serviceAccountKey.json

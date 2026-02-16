@@ -2,14 +2,23 @@ import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Filter, ArrowUpDown, Eye, Briefcase, Plus } from 'lucide-react';
+import { Search, Filter, ArrowUpDown, Eye, Briefcase, Plus, X } from 'lucide-react';
 import { cn } from '../utils/cn';
 
 const StaffList = () => {
-    const { staff, departments, loading } = useData();
+    const { staff, departments, loading, addStaff } = useData();
     const [search, setSearch] = useState('');
     const [selectedDept, setSelectedDept] = useState('All');
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [newStaff, setNewStaff] = useState({
+        name: '',
+        staff_id: '',
+        department: 'CSE',
+        experience_years: 0,
+        gender: 'Female',
+        subjects_handled: '' // Will split by comma
+    });
 
     const filteredStaff = useMemo(() => {
         if (loading) return [];
@@ -49,6 +58,36 @@ const StaffList = () => {
         setSortConfig({ key, direction });
     };
 
+    const handleAddStaff = async (e) => {
+        e.preventDefault();
+        try {
+            if (!newStaff.name || !newStaff.staff_id) return;
+
+            await addStaff({
+                ...newStaff,
+                experience_years: parseInt(newStaff.experience_years),
+                subjects_handled: newStaff.subjects_handled.split(',').map(s => s.trim()).filter(s => s),
+                // Initialize stats
+                total_students_taught: 0,
+                pass_count: 0,
+                fail_count: 0,
+                pass_percentage: "0",
+                fail_percentage: "0"
+            });
+            setIsModalOpen(false);
+            setNewStaff({
+                name: '',
+                staff_id: '',
+                department: 'CSE',
+                experience_years: 0,
+                gender: 'Female',
+                subjects_handled: ''
+            });
+        } catch (error) {
+            alert("Error adding staff: " + error.message);
+        }
+    };
+
     if (loading) return (
         <div className="flex items-center justify-center p-12">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
@@ -64,7 +103,10 @@ const StaffList = () => {
                     </h1>
                     <p className="text-slate-500 dark:text-slate-400 mt-1">View and manage {staff.length} teaching staff members</p>
                 </div>
-                <button className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl shadow-lg shadow-primary-500/30 transition-all font-medium">
+                <button
+                    onClick={() => setIsModalOpen(true)}
+                    className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl shadow-lg shadow-primary-500/30 transition-all font-medium"
+                >
                     <Plus className="w-4 h-4" />
                     Add Faculty
                 </button>
@@ -122,7 +164,7 @@ const StaffList = () => {
                                             animate={{ opacity: 1, y: 0 }}
                                             exit={{ opacity: 0, y: -10 }}
                                             transition={{ duration: 0.2, delay: index * 0.05 }}
-                                            className="group"
+                                            className="group hover:bg-slate-50 dark:hover:bg-slate-800/50"
                                         >
                                             <td className="pl-6 py-4">
                                                 <div className="flex items-center gap-4">
@@ -187,6 +229,111 @@ const StaffList = () => {
                     </table>
                 </div>
             </div>
+
+            {/* Add Staff Modal */}
+            <AnimatePresence>
+                {isModalOpen && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.95 }}
+                            className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 dark:border-slate-800"
+                        >
+                            <div className="flex justify-between items-center p-6 border-b border-slate-200 dark:border-slate-800">
+                                <h2 className="text-xl font-bold text-slate-900 dark:text-white">Add New Faculty</h2>
+                                <button onClick={() => setIsModalOpen(false)} className="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
+                                    <X className="w-5 h-5" />
+                                </button>
+                            </div>
+
+                            <form onSubmit={handleAddStaff} className="p-6 space-y-4">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Start Name</label>
+                                    <input
+                                        type="text"
+                                        value={newStaff.name}
+                                        onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })}
+                                        className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                        required
+                                    />
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Staff ID</label>
+                                        <input
+                                            type="text"
+                                            value={newStaff.staff_id}
+                                            onChange={(e) => setNewStaff({ ...newStaff, staff_id: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Gender</label>
+                                        <select
+                                            value={newStaff.gender}
+                                            onChange={(e) => setNewStaff({ ...newStaff, gender: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                        >
+                                            <option value="Female">Female</option>
+                                            <option value="Male">Male</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Department</label>
+                                        <select
+                                            value={newStaff.department}
+                                            onChange={(e) => setNewStaff({ ...newStaff, department: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                        >
+                                            {departments.map(d => <option key={d} value={d}>{d}</option>)}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Experience (Years)</label>
+                                        <input
+                                            type="number"
+                                            value={newStaff.experience_years}
+                                            onChange={(e) => setNewStaff({ ...newStaff, experience_years: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                            min="0"
+                                        />
+                                    </div>
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Subjects Handled (comma separated)</label>
+                                    <input
+                                        type="text"
+                                        value={newStaff.subjects_handled}
+                                        onChange={(e) => setNewStaff({ ...newStaff, subjects_handled: e.target.value })}
+                                        className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                        placeholder="e.g. Python, DBMS, OS"
+                                    />
+                                </div>
+
+                                <div className="pt-4 flex justify-end gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsModalOpen(false)}
+                                        className="px-4 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg font-medium transition-colors"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-medium shadow-lg shadow-primary-500/30 transition-all"
+                                    >
+                                        Add Faculty
+                                    </button>
+                                </div>
+                            </form>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
         </div>
     );
 };

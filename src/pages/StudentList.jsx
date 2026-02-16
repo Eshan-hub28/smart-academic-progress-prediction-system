@@ -2,15 +2,17 @@ import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Filter, ArrowUpDown, Eye, ChevronLeft, ChevronRight, SlidersHorizontal, Download } from 'lucide-react';
+import { Search, Filter, ArrowUpDown, Eye, ChevronLeft, ChevronRight, SlidersHorizontal, Download, Plus, X } from 'lucide-react';
 import { cn } from '../utils/cn';
 
 const StudentList = () => {
-    const { students, departments, loading } = useData();
+    const { students, departments, loading, addStudent } = useData();
     const [search, setSearch] = useState('');
     const [selectedDept, setSelectedDept] = useState('All');
     const [selectedYear, setSelectedYear] = useState('All');
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [newStudent, setNewStudent] = useState({ name: '', student_id: '', department: 'CSE', year: 1, cgpa: 0, gender: 'Male' });
 
     // Pagination
     const [currentPage, setCurrentPage] = useState(1);
@@ -62,6 +64,25 @@ const StudentList = () => {
         setSortConfig({ key, direction });
     };
 
+    const handleAddStudent = async (e) => {
+        e.preventDefault();
+        try {
+            // Basic validation
+            if (!newStudent.name || !newStudent.student_id) return;
+
+            await addStudent({
+                ...newStudent,
+                year: parseInt(newStudent.year),
+                cgpa: parseFloat(newStudent.cgpa),
+                semesters: [] // Initialize with empty data
+            });
+            setIsModalOpen(false);
+            setNewStudent({ name: '', student_id: '', department: 'CSE', year: 1, cgpa: 0, gender: 'Male' });
+        } catch (error) {
+            alert("Error adding student: " + error.message);
+        }
+    };
+
     if (loading) return (
         <div className="flex items-center justify-center p-12">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
@@ -77,10 +98,19 @@ const StudentList = () => {
                     </h1>
                     <p className="text-slate-500 dark:text-slate-400 mt-1">Manage and view {students.length} student records</p>
                 </div>
-                <button className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-lg shadow-emerald-500/30 transition-all font-medium">
-                    <Download className="w-4 h-4" />
-                    Export CSV
-                </button>
+                <div className="flex gap-2">
+                    <button
+                        onClick={() => setIsModalOpen(true)}
+                        className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-lg shadow-indigo-500/30 transition-all font-medium"
+                    >
+                        <Plus className="w-4 h-4" />
+                        Add Student
+                    </button>
+                    <button className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-lg shadow-emerald-500/30 transition-all font-medium">
+                        <Download className="w-4 h-4" />
+                        Export CSV
+                    </button>
+                </div>
             </div>
 
             <div className="glass-panel p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
@@ -146,12 +176,12 @@ const StudentList = () => {
                                 {paginatedStudents.length > 0 ? (
                                     paginatedStudents.map((student, index) => (
                                         <motion.tr
-                                            key={student.student_id}
+                                            key={student.student_id || index}
                                             initial={{ opacity: 0, y: 10 }}
                                             animate={{ opacity: 1, y: 0 }}
                                             exit={{ opacity: 0, y: -10 }}
                                             transition={{ duration: 0.2, delay: index * 0.05 }}
-                                            className="group"
+                                            className="group hover:bg-slate-50 dark:hover:bg-slate-800/50"
                                         >
                                             <td className="pl-6 py-4">
                                                 <div className="flex items-center gap-4">
@@ -260,6 +290,101 @@ const StudentList = () => {
                     </div>
                 </div>
             </div>
+
+            {/* Add Student Modal */}
+            <AnimatePresence>
+                {isModalOpen && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.95 }}
+                            className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 dark:border-slate-800"
+                        >
+                            <div className="flex justify-between items-center p-6 border-b border-slate-200 dark:border-slate-800">
+                                <h2 className="text-xl font-bold text-slate-900 dark:text-white">Add New Student</h2>
+                                <button onClick={() => setIsModalOpen(false)} className="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
+                                    <X className="w-5 h-5" />
+                                </button>
+                            </div>
+
+                            <form onSubmit={handleAddStudent} className="p-6 space-y-4">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Full Name</label>
+                                    <input
+                                        type="text"
+                                        value={newStudent.name}
+                                        onChange={(e) => setNewStudent({ ...newStudent, name: e.target.value })}
+                                        className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        required
+                                    />
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Student ID</label>
+                                        <input
+                                            type="text"
+                                            value={newStudent.student_id}
+                                            onChange={(e) => setNewStudent({ ...newStudent, student_id: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Gender</label>
+                                        <select
+                                            value={newStudent.gender}
+                                            onChange={(e) => setNewStudent({ ...newStudent, gender: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        >
+                                            <option value="Male">Male</option>
+                                            <option value="Female">Female</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Department</label>
+                                        <select
+                                            value={newStudent.department}
+                                            onChange={(e) => setNewStudent({ ...newStudent, department: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        >
+                                            {departments.map(d => <option key={d} value={d}>{d}</option>)}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Year</label>
+                                        <select
+                                            value={newStudent.year}
+                                            onChange={(e) => setNewStudent({ ...newStudent, year: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        >
+                                            {[1, 2, 3, 4].map(y => <option key={y} value={y}>Year {y}</option>)}
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="pt-4 flex justify-end gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsModalOpen(false)}
+                                        className="px-4 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg font-medium transition-colors"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium shadow-lg shadow-indigo-500/30 transition-all"
+                                    >
+                                        Add Student
+                                    </button>
+                                </div>
+                            </form>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
         </div>
     );
 };
