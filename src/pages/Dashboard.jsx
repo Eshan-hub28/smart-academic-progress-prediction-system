@@ -1,5 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
+import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { motion } from 'framer-motion';
 import { Users, GraduationCap, TrendingUp, TrendingDown, BookOpen, Activity, Award } from 'lucide-react';
@@ -64,8 +66,36 @@ const CustomTooltip = ({ active, payload, label }) => {
 };
 
 const Dashboard = () => {
-    const { students, staff, departments, loading } = useData();
+    const { students, staff, departments, loading, seedDatabase } = useData();
     const { theme } = useTheme();
+    const { user } = useAuth();
+    const [generating, setGenerating] = useState(false);
+
+    const handleGenerateReport = async () => {
+        if (!user) return;
+        setGenerating(true);
+        try {
+            const res = await fetch('http://localhost:5000/api/ml/generate-report', {
+                headers: { Authorization: `Bearer ${user.token}` }
+            });
+            const data = await res.json();
+            
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ML_Analytics_Report_${new Date().getTime()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        } catch (error) {
+            console.error("Error generating report:", error);
+            alert("Failed to generate report.");
+        } finally {
+            setGenerating(false);
+        }
+    };
 
     const stats = useMemo(() => {
         if (loading) return null;
@@ -73,21 +103,30 @@ const Dashboard = () => {
         const totalStudents = students.length;
         const totalStaff = staff.length;
         const validCGPAStudents = students.filter(s => parseFloat(s.cgpa) > 0);
-        const avgCGPA = (validCGPAStudents.reduce((acc, curr) => acc + parseFloat(curr.cgpa), 0) / validCGPAStudents.length).toFixed(2);
+        const avgCGPA = validCGPAStudents.length
+            ? (validCGPAStudents.reduce((acc, curr) => acc + parseFloat(curr.cgpa), 0) / validCGPAStudents.length).toFixed(2)
+            : "0.00";
 
         let totalSubjects = 0;
         let totalPassedSubjects = 0;
-        students.forEach(s => {
-            s.semesters.forEach(sem => {
-                sem.subjects.forEach(sub => {
-                    totalSubjects++;
-                    if (sub.result === 'Pass') totalPassedSubjects++;
-                });
-            });
-        });
 
-        const passPercentage = totalSubjects ? ((totalPassedSubjects / totalSubjects) * 100).toFixed(1) : 0;
-        const failPercentage = (100 - passPercentage).toFixed(1);
+        if (students.length > 0) {
+            students.forEach(s => {
+                if (s.semesters && Array.isArray(s.semesters)) {
+                    s.semesters.forEach(sem => {
+                        if (sem.subjects && Array.isArray(sem.subjects)) {
+                            sem.subjects.forEach(sub => {
+                                totalSubjects++;
+                                if (sub.result === 'Pass') totalPassedSubjects++;
+                            });
+                        }
+                    });
+                }
+            });
+        }
+
+        const passPercentage = totalSubjects ? ((totalPassedSubjects / totalSubjects) * 100).toFixed(1) : "0.0";
+        const failPercentage = totalSubjects ? (100 - parseFloat(passPercentage)).toFixed(1) : "0.0";
 
         return {
             totalStudents,
@@ -147,9 +186,22 @@ const Dashboard = () => {
                     <button className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 shadow-sm hover:shadow-md transition-all">
                         Spring 2024
                     </button>
-                    <button className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-sm font-medium shadow-lg shadow-primary-500/30 transition-all">
-                        Generate Report
+                    <button 
+                        onClick={handleGenerateReport} 
+                        disabled={generating}
+                        className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-sm font-medium shadow-lg shadow-primary-500/30 transition-all disabled:opacity-50 flex items-center gap-2">
+                        {generating ? (
+                            <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Generating...</>
+                        ) : 'Generate ML Report'}
                     </button>
+                    {students.length === 0 && (
+                        <button
+                            onClick={seedDatabase}
+                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium shadow-lg shadow-emerald-500/30 transition-all"
+                        >
+                            Seed Database
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -297,9 +349,9 @@ const Dashboard = () => {
                                 Explore comprehensive reports on student performance, staff efficiency, and department rankings.
                             </p>
                         </div>
-                        <button className="px-6 py-3 bg-white text-indigo-600 font-bold rounded-xl shadow-lg hover:bg-indigo-50 transition-colors whitespace-nowrap">
-                            View Analytics
-                        </button>
+                        <Link to="/analytics" className="px-6 py-3 bg-white text-indigo-600 font-bold rounded-xl shadow-lg hover:bg-indigo-50 transition-colors whitespace-nowrap">
+                            View ML Analytics
+                        </Link>
                     </div>
                     <div className="absolute top-0 right-0 -mt-10 -mr-10 opacity-20">
                         <Activity className="w-64 h-64 text-white" />

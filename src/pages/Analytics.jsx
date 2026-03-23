@@ -1,8 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../context/DataContext';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
 import { motion } from 'framer-motion';
-import { BarChart2, TrendingUp, TrendingDown, Users, BookOpen, Filter } from 'lucide-react';
+import { BarChart2, TrendingUp, TrendingDown, Users, BookOpen, Filter, Cpu, AlertTriangle, CheckCircle } from 'lucide-react';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
 } from 'recharts';
@@ -11,7 +12,27 @@ import { cn } from '../utils/cn';
 const Analytics = () => {
     const { students, staff, departments, loading } = useData();
     const { theme } = useTheme();
+    const { user } = useAuth();
     const [selectedDept, setSelectedDept] = useState('All');
+    const [mlData, setMlData] = useState(null);
+
+    useEffect(() => {
+        if (!user) return;
+        const fetchMl = async () => {
+            try {
+                const res = await fetch('http://localhost:5000/api/ml/generate-report', {
+                    headers: { Authorization: `Bearer ${user.token}` }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    setMlData(data.meta);
+                }
+            } catch (err) {
+                console.error("Failed to load ML statistics", err);
+            }
+        };
+        fetchMl();
+    }, [user]);
 
     const analyticsData = useMemo(() => {
         if (loading) return null;
@@ -142,6 +163,40 @@ const Analytics = () => {
                     <Filter className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                 </div>
             </div>
+
+            {mlData && (
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-indigo-50 dark:bg-indigo-900/10 p-6 rounded-2xl border border-indigo-100 dark:border-indigo-800/30"
+                >
+                    <div className="flex items-start gap-4">
+                        <div className="p-3 bg-indigo-500/20 rounded-xl text-indigo-600 dark:text-indigo-400">
+                            <Cpu className="w-8 h-8" />
+                        </div>
+                        <div>
+                            <h3 className="text-xl font-bold text-slate-800 dark:text-white mb-1">AI Performance Evaluator</h3>
+                            <p className="text-sm text-slate-500 dark:text-slate-400">Model: {mlData.modelUsed}</p>
+                        </div>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-4 sm:justify-end items-center">
+                        <div className="px-5 py-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center gap-3">
+                            <AlertTriangle className="w-5 h-5 text-amber-500" />
+                            <div>
+                                <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">At Risk</p>
+                                <p className="text-xl font-black text-slate-800 dark:text-white">{mlData.atRiskCount} <span className="text-sm font-medium text-slate-500">students</span></p>
+                            </div>
+                        </div>
+                        <div className="px-5 py-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex items-center gap-3">
+                            <CheckCircle className="w-5 h-5 text-emerald-500" />
+                            <div>
+                                <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">On Track / Excelling</p>
+                                <p className="text-xl font-black text-slate-800 dark:text-white">{mlData.highAchieversCount + (mlData.totalEvaluated - mlData.atRiskCount - mlData.highAchieversCount)} <span className="text-sm font-medium text-slate-500">students</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </motion.div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <motion.div

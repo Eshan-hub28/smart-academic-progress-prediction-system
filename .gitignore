@@ -24,3 +24,6 @@ tailwind
 *.njsproj
 *.sln
 *.sw?
+scripts/serviceAccountKey.json
+scripts/*firebase-adminsdk*
+*firebase-adminsdk*

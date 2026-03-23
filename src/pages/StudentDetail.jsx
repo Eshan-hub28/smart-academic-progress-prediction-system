@@ -1,13 +1,34 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
+import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronLeft, GraduationCap, AlertCircle, BookOpen, Clock, Award, TrendingUp, CheckCircle, ExternalLink } from 'lucide-react';
+import { ChevronLeft, GraduationCap, AlertCircle, BookOpen, Clock, Award, TrendingUp, CheckCircle, ExternalLink, Cpu } from 'lucide-react';
 
 const StudentDetail = () => {
     const { id } = useParams();
     const { students, loading } = useData();
+    const { user } = useAuth();
     const [activeSem, setActiveSem] = useState(1);
+    const [prediction, setPrediction] = useState(null);
+
+    useEffect(() => {
+        if (!user || !id) return;
+        const fetchPrediction = async () => {
+            try {
+                const res = await fetch(`http://localhost:5000/api/ml/predict/${id}`, {
+                    headers: { Authorization: `Bearer ${user.token}` }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    setPrediction(data);
+                }
+            } catch (error) {
+                console.error("Failed to fetch ML prediction", error);
+            }
+        };
+        fetchPrediction();
+    }, [id, user]);
 
     const student = useMemo(() => {
         if (loading) return null;
@@ -94,6 +115,18 @@ const StudentDetail = () => {
                                     <span className="text-2xl font-bold">Active</span>
                                 </div>
                             </div>
+                            {prediction && (
+                                <div className="px-5 py-3 bg-indigo-500/20 backdrop-blur-md rounded-2xl border border-indigo-400/30 hover:bg-indigo-500/30 transition-all relative overflow-hidden group">
+                                    <div className="absolute -right-2 -top-2 opacity-20 group-hover:opacity-40 transition-opacity">
+                                        <Cpu className="w-16 h-16 text-indigo-200" />
+                                    </div>
+                                    <span className="relative z-10 block text-xs uppercase tracking-wider font-bold text-indigo-100 mb-1">ML Predicted CGPA</span>
+                                    <div className="relative z-10 flex items-center gap-2">
+                                        <TrendingUp className="w-5 h-5 text-indigo-300" />
+                                        <span className="text-2xl font-bold text-white">{prediction.predictedGpa}</span>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>

@@ -1,16 +1,22 @@
 import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
+import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Filter, ArrowUpDown, Eye, ChevronLeft, ChevronRight, SlidersHorizontal, Download } from 'lucide-react';
+import { Search, Filter, ArrowUpDown, Eye, ChevronLeft, ChevronRight, SlidersHorizontal, Download, Plus, X, Edit2, Trash2 } from 'lucide-react';
 import { cn } from '../utils/cn';
 
 const StudentList = () => {
-    const { students, departments, loading } = useData();
+    const { students, departments, loading, addStudent, updateStudent, deleteStudent, seedDatabase } = useData();
     const [search, setSearch] = useState('');
     const [selectedDept, setSelectedDept] = useState('All');
     const [selectedYear, setSelectedYear] = useState('All');
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [modalMode, setModalMode] = useState('add');
+    const [editingId, setEditingId] = useState(null);
+    const [newStudent, setNewStudent] = useState({ name: '', student_id: '', department: 'CSE', year: 1, cgpa: 0, gender: 'Male' });
+    const { user } = useAuth();
 
     // Pagination
     const [currentPage, setCurrentPage] = useState(1);
@@ -62,6 +68,49 @@ const StudentList = () => {
         setSortConfig({ key, direction });
     };
 
+    const openEditModal = (student) => {
+        setModalMode('edit');
+        setEditingId(student.id);
+        setNewStudent({ ...student });
+        setIsModalOpen(true);
+    };
+
+    const handleDelete = async (id) => {
+        if (window.confirm("Are you sure you want to delete this student?")) {
+            try {
+                await deleteStudent(id);
+            } catch (error) {
+                alert("Error deleting student: " + error.message);
+            }
+        }
+    };
+
+    const handleSubmitStudent = async (e) => {
+        e.preventDefault();
+        try {
+            if (!newStudent.name || !newStudent.student_id) return;
+
+            if (modalMode === 'add') {
+                await addStudent({
+                    ...newStudent,
+                    year: parseInt(newStudent.year),
+                    cgpa: parseFloat(newStudent.cgpa),
+                    semesters: []
+                });
+            } else {
+                await updateStudent(editingId, {
+                    ...newStudent,
+                    year: parseInt(newStudent.year),
+                    cgpa: parseFloat(newStudent.cgpa)
+                });
+            }
+            setIsModalOpen(false);
+            setNewStudent({ name: '', student_id: '', department: 'CSE', year: 1, cgpa: 0, gender: 'Male' });
+        } catch (error) {
+            alert(`Error ${modalMode === 'add' ? 'adding' : 'updating'} student: ` + error.message);
+        }
+    };
+
     if (loading) return (
         <div className="flex items-center justify-center p-12">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
@@ -77,10 +126,21 @@ const StudentList = () => {
                     </h1>
                     <p className="text-slate-500 dark:text-slate-400 mt-1">Manage and view {students.length} student records</p>
                 </div>
-                <button className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-lg shadow-emerald-500/30 transition-all font-medium">
-                    <Download className="w-4 h-4" />
-                    Export CSV
-                </button>
+                <div className="flex gap-2">
+                    {user?.role === 'admin' && (
+                        <button
+                            onClick={() => { setModalMode('add'); setNewStudent({ name: '', student_id: '', department: 'CSE', year: 1, cgpa: 0, gender: 'Male' }); setIsModalOpen(true); }}
+                            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-lg shadow-indigo-500/30 transition-all font-medium"
+                        >
+                            <Plus className="w-4 h-4" />
+                            Add Student
+                        </button>
+                    )}
+                    <button className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-lg shadow-emerald-500/30 transition-all font-medium">
+                        <Download className="w-4 h-4" />
+                        Export CSV
+                    </button>
+                </div>
             </div>
 
             <div className="glass-panel p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
@@ -143,15 +203,35 @@ const StudentList = () => {
                         </thead>
                         <tbody>
                             <AnimatePresence mode='wait'>
-                                {paginatedStudents.length > 0 ? (
+                                {students.length === 0 ? (
+                                    <tr>
+                                        <td colSpan="6" className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
+                                            <div className="flex flex-col items-center gap-4">
+                                                <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-full">
+                                                    <Search className="w-8 h-8 opacity-40" />
+                                                </div>
+                                                <div>
+                                                    <h3 className="text-lg font-semibold text-slate-800 dark:text-white mb-1">No Student Data Found</h3>
+                                                    <p className="max-w-xs mx-auto mb-4">The database appears to be empty. You can seed it with sample data to get started.</p>
+                                                    <button
+                                                        onClick={seedDatabase}
+                                                        className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium shadow-lg shadow-indigo-500/30 transition-all"
+                                                    >
+                                                        Seed Database
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ) : paginatedStudents.length > 0 ? (
                                     paginatedStudents.map((student, index) => (
                                         <motion.tr
-                                            key={student.student_id}
+                                            key={student.student_id || index}
                                             initial={{ opacity: 0, y: 10 }}
                                             animate={{ opacity: 1, y: 0 }}
                                             exit={{ opacity: 0, y: -10 }}
                                             transition={{ duration: 0.2, delay: index * 0.05 }}
-                                            className="group"
+                                            className="group hover:bg-slate-50 dark:hover:bg-slate-800/50"
                                         >
                                             <td className="pl-6 py-4">
                                                 <div className="flex items-center gap-4">
@@ -188,11 +268,23 @@ const StudentList = () => {
                                                 </div>
                                             </td>
                                             <td className="pr-6 py-4 text-right">
-                                                <Link to={`/students/${student.student_id}`}>
-                                                    <button className="p-2 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-900/20 text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 transition-all">
-                                                        <Eye className="w-5 h-5" />
-                                                    </button>
-                                                </Link>
+                                                <div className="flex justify-end gap-2">
+                                                    <Link to={`/students/${student.student_id}`}>
+                                                        <button className="p-2 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-900/20 text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 transition-all" title="View Details">
+                                                            <Eye className="w-5 h-5" />
+                                                        </button>
+                                                    </Link>
+                                                    {user?.role === 'admin' && (
+                                                        <>
+                                                            <button onClick={() => openEditModal(student)} className="p-2 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-900/20 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 transition-all" title="Edit Student">
+                                                                <Edit2 className="w-5 h-5" />
+                                                            </button>
+                                                            <button onClick={() => handleDelete(student.id)} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-all" title="Delete Student">
+                                                                <Trash2 className="w-5 h-5" />
+                                                            </button>
+                                                        </>
+                                                    )}
+                                                </div>
                                             </td>
                                         </motion.tr>
                                     ))
@@ -260,6 +352,101 @@ const StudentList = () => {
                     </div>
                 </div>
             </div>
+
+            {/* Add Student Modal */}
+            <AnimatePresence>
+                {isModalOpen && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.95 }}
+                            className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 dark:border-slate-800"
+                        >
+                            <div className="flex justify-between items-center p-6 border-b border-slate-200 dark:border-slate-800">
+                                <h2 className="text-xl font-bold text-slate-900 dark:text-white">{modalMode === 'add' ? 'Add New Student' : 'Edit Student'}</h2>
+                                <button onClick={() => setIsModalOpen(false)} className="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
+                                    <X className="w-5 h-5" />
+                                </button>
+                            </div>
+
+                            <form onSubmit={handleSubmitStudent} className="p-6 space-y-4">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Full Name</label>
+                                    <input
+                                        type="text"
+                                        value={newStudent.name}
+                                        onChange={(e) => setNewStudent({ ...newStudent, name: e.target.value })}
+                                        className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        required
+                                    />
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Student ID</label>
+                                        <input
+                                            type="text"
+                                            value={newStudent.student_id}
+                                            onChange={(e) => setNewStudent({ ...newStudent, student_id: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Gender</label>
+                                        <select
+                                            value={newStudent.gender}
+                                            onChange={(e) => setNewStudent({ ...newStudent, gender: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        >
+                                            <option value="Male">Male</option>
+                                            <option value="Female">Female</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Department</label>
+                                        <select
+                                            value={newStudent.department}
+                                            onChange={(e) => setNewStudent({ ...newStudent, department: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        >
+                                            {departments.map(d => <option key={d} value={d}>{d}</option>)}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Year</label>
+                                        <select
+                                            value={newStudent.year}
+                                            onChange={(e) => setNewStudent({ ...newStudent, year: e.target.value })}
+                                            className="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        >
+                                            {[1, 2, 3, 4].map(y => <option key={y} value={y}>Year {y}</option>)}
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="pt-4 flex justify-end gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsModalOpen(false)}
+                                        className="px-4 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg font-medium transition-colors"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium shadow-lg shadow-indigo-500/30 transition-all"
+                                    >
+                                        {modalMode === 'add' ? 'Add Student' : 'Save Changes'}
+                                    </button>
+                                </div>
+                            </form>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
         </div>
     );
 };

@@ -8,6 +8,7 @@ import { cn } from '../utils/cn';
 const StaffDetail = () => {
     const { id } = useParams();
     const { staff, students, loading } = useData();
+    const [showAllStudents, setShowAllStudents] = useState(false);
 
     const staffMember = useMemo(() => {
         if (loading) return null;
@@ -222,7 +223,7 @@ const StaffDetail = () => {
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-                                        {stats.strugglingStudents.slice(0, 10).map((stu, i) => (
+                                        {(showAllStudents ? stats.strugglingStudents : stats.strugglingStudents.slice(0, 10)).map((stu, i) => (
                                             <motion.tr
                                                 key={i}
                                                 initial={{ opacity: 0, y: 10 }}
@@ -261,8 +262,11 @@ const StaffDetail = () => {
                                 </table>
                                 {stats.strugglingStudents.length > 10 && (
                                     <div className="mt-4 text-center">
-                                        <button className="text-sm font-medium text-primary-600 dark:text-primary-400 hover:underline">
-                                            View all {stats.strugglingStudents.length} students
+                                        <button
+                                            onClick={() => setShowAllStudents(!showAllStudents)}
+                                            className="text-sm font-medium text-primary-600 dark:text-primary-400 hover:underline cursor-pointer"
+                                        >
+                                            {showAllStudents ? 'Show less' : `View all ${stats.strugglingStudents.length} students`}
                                         </button>
                                     </div>
                                 )}
