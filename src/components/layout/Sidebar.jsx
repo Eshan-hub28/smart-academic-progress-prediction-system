@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, GraduationCap, BarChart2, Star, Settings, ChevronRight } from 'lucide-react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { LayoutDashboard, Users, GraduationCap, BarChart2, Star, Settings as SettingsIcon, ChevronRight } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
 const Sidebar = () => {
     const [collapsed, setCollapsed] = useState(false);
+    const navigate = useNavigate();
 
     const navItems = [
         { icon: LayoutDashboard, label: 'Dashboard', path: '/' },
@@ -83,11 +84,13 @@ const Sidebar = () => {
             </nav>
 
             <div className="p-4 border-t border-slate-200 dark:border-slate-800">
-                <button className={cn(
+                <button 
+                    onClick={() => navigate('/settings')}
+                    className={cn(
                     "flex items-center gap-3 w-full px-3 py-3 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors",
                     collapsed && "justify-center"
                 )}>
-                    <Settings className="w-5 h-5" />
+                    <SettingsIcon className="w-5 h-5" />
                     {!collapsed && <span className="font-medium">Settings</span>}
                 </button>
             </div>

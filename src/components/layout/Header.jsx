@@ -1,12 +1,32 @@
-
-import React from 'react';
-import { useLocation } from 'react-router-dom';
-import { Moon, Sun, Search, Bell } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { Moon, Sun, Search, Bell, LogOut, Settings as SettingsIcon, User } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 
 const Header = () => {
     const { theme, toggleTheme } = useTheme();
+    const { user, logout } = useAuth();
     const location = useLocation();
+    const navigate = useNavigate();
+    const [dropdownOpen, setDropdownOpen] = useState(false);
+    const dropdownRef = useRef(null);
+
+    // Close dropdown on outside click
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+                setDropdownOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const handleLogout = async () => {
+        await logout();
+        navigate('/login');
+    };
 
     // Get current page title based on path
     const getPageTitle = () => {
@@ -47,10 +67,36 @@ const Header = () => {
                         {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
                     </button>
 
-                    <div className="flex items-center gap-3 pl-4 border-l border-slate-200 dark:border-slate-700">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-primary-500 to-violet-500 flex items-center justify-center text-white font-semibold text-sm shadow-md ring-2 ring-white dark:ring-slate-800">
-                            A
-                        </div>
+                    <div className="relative flex items-center gap-3 pl-4 border-l border-slate-200 dark:border-slate-700" ref={dropdownRef}>
+                        <button 
+                            onClick={() => setDropdownOpen(!dropdownOpen)}
+                            className="w-8 h-8 rounded-full bg-gradient-to-tr from-primary-500 to-violet-500 flex items-center justify-center text-white font-semibold text-sm shadow-md ring-2 ring-white dark:ring-slate-800 hover:scale-105 transition-transform cursor-pointer"
+                        >
+                            {user?.email?.charAt(0).toUpperCase() || 'U'}
+                        </button>
+                        
+                        {/* Profile Dropdown */}
+                        {dropdownOpen && (
+                            <div className="absolute top-12 right-0 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-2 z-50 animate-fade-in origin-top-right">
+                                <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-700 mb-1">
+                                    <p className="text-sm font-bold text-slate-800 dark:text-white truncate">{user?.email}</p>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 capitalize">{user?.role} Access</p>
+                                </div>
+                                <Link 
+                                    to="/settings" 
+                                    className="flex items-center gap-2 px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
+                                    onClick={() => setDropdownOpen(false)}
+                                >
+                                    <SettingsIcon className="w-4 h-4" /> Preferences
+                                </Link>
+                                <button 
+                                    onClick={handleLogout}
+                                    className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/10 transition-colors text-left"
+                                >
+                                    <LogOut className="w-4 h-4" /> Sign Out
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

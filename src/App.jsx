@@ -8,9 +8,9 @@ import StaffList from './pages/StaffList';
 import StaffDetail from './pages/StaffDetail';
 import Analytics from './pages/Analytics';
 import Rankings from './pages/Rankings';
-import Login from './pages/Login';
 import Signup from './pages/Signup';
-import DataSeeder from './components/admin/DataSeeder';
+import Login from './pages/Login';
+import Settings from './pages/Settings';
 import { DataProvider } from './context/DataContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -45,13 +45,6 @@ function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
 
-              {/* Protected Admin Route for Seeding Data */}
-              <Route path="/admin/seed" element={
-                <ProtectedRoute>
-                  <DataSeeder />
-                </ProtectedRoute>
-              } />
-
               {/* Main App Routes */}
               <Route path="/" element={
                 <ProtectedRoute>
@@ -65,6 +58,7 @@ function App() {
                 <Route path="staff/:id" element={<StaffDetail />} />
                 <Route path="analytics" element={<Analytics />} />
                 <Route path="rankings" element={<Rankings />} />
+                <Route path="settings" element={<Settings />} />
               </Route>
             </Routes>
           </Router>

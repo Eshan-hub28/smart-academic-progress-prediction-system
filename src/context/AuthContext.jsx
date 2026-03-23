@@ -1,13 +1,4 @@
 import { useContext, createContext, useEffect, useState } from 'react';
-import {
-    GoogleAuthProvider,
-    signInWithPopup,
-    signOut,
-    onAuthStateChanged,
-    createUserWithEmailAndPassword,
-    signInWithEmailAndPassword
-} from 'firebase/auth';
-import { auth } from '../firebase/firebase';
 
 const AuthContext = createContext();
 
@@ -15,29 +6,53 @@ export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [isAuthenticating, setIsAuthenticating] = useState(true);
 
+    const checkAuthStatus = () => {
+        const storedUser = localStorage.getItem('user');
+        if (storedUser) {
+            setUser(JSON.parse(storedUser));
+        }
+        setIsAuthenticating(false);
+    };
+
     const googleSignIn = () => {
-        const provider = new GoogleAuthProvider();
-        signInWithPopup(auth, provider);
+        alert("Google sign-in is disabled. Please use standard email/password.");
     };
 
     const logOut = () => {
-        signOut(auth);
+        localStorage.removeItem('user');
+        setUser(null);
     };
 
-    const signUp = (email, password) => {
-        return createUserWithEmailAndPassword(auth, email, password);
+    const signUp = async (email, password, role = 'staff') => {
+        const response = await fetch('http://localhost:5000/api/auth/signup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password, role })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Failed to sign up');
+        
+        localStorage.setItem('user', JSON.stringify(data));
+        setUser(data);
+        return data;
     };
 
-    const signIn = (email, password) => {
-        return signInWithEmailAndPassword(auth, email, password);
+    const signIn = async (email, password) => {
+        const response = await fetch('http://localhost:5000/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Failed to sign in');
+        
+        localStorage.setItem('user', JSON.stringify(data));
+        setUser(data);
+        return data;
     };
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-            setUser(currentUser);
-            setIsAuthenticating(false);
-        });
-        return () => unsubscribe();
+        checkAuthStatus();
     }, []);
 
     return (
