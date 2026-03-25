@@ -75,7 +75,7 @@ const Dashboard = () => {
         if (!user) return;
         setGenerating(true);
         try {
-            const res = await fetch('http://localhost:5000/api/ml/generate-report', {
+            const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/ml/generate-report`, {
                 headers: { Authorization: `Bearer ${user.token}` }
             });
             const data = await res.json();

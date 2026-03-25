@@ -14,7 +14,7 @@ export const DataProvider = ({ children }) => {
     const [departments, setDepartments] = useState([]);
     const [loading, setLoading] = useState(true);
 
-    const API_URL = 'http://localhost:5000/api';
+    const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
     const fetchStudents = async () => {
         if (!user) return;
@@ -54,7 +54,7 @@ export const DataProvider = ({ children }) => {
 
         setLoading(true);
 
-        const socket = io('http://localhost:5000');
+        const socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000');
         socket.on('students_change', fetchStudents);
         socket.on('staff_change', fetchStaff);
 

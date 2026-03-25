@@ -16,7 +16,7 @@ const StudentDetail = () => {
         if (!user || !id) return;
         const fetchPrediction = async () => {
             try {
-                const res = await fetch(`http://localhost:5000/api/ml/predict/${id}`, {
+                const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/ml/predict/${id}`, {
                     headers: { Authorization: `Bearer ${user.token}` }
                 });
                 if (res.ok) {
